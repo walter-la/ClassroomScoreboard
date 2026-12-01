@@ -2,9 +2,9 @@
 
 **一邊放簡報，一邊替各組加分。** 這是給老師上課、分組競賽和課堂遊戲用的 Windows 記分板。半透明視窗可置頂疊在 PowerPoint 或瀏覽器前方，讓學生看清楚組名、分數和加扣分提示。
 
-**[下載 ClassroomScoreboard.exe](https://github.com/walter-la/ClassroomScoreboard/releases/download/v0.1.0-preview.1/ClassroomScoreboard.exe)** · [查看版本與下載附件](https://github.com/walter-la/ClassroomScoreboard/releases/tag/v0.1.0-preview.1)
+**[下載 ClassroomScoreboard.exe](https://github.com/walter-la/ClassroomScoreboard/releases/download/v1.0.0/ClassroomScoreboard.exe)** · [查看 v1.0.0 發布頁面](https://github.com/walter-la/ClassroomScoreboard/releases/tag/v1.0.0)
 
-Windows x64 單檔預覽版 `v0.1.0-preview.1`，下載後直接開啟，免安裝、可離線使用。已在 Windows 11 驗證。Windows 10、教室外接投影及 PowerPoint 簡報者模式仍待實機驗證。
+Windows x64 單檔版 `v1.0.0`，下載後直接開啟，免安裝、可離線使用。已在 Windows 11 驗證。Windows 10、教室外接投影及 PowerPoint 簡報者模式仍待實機驗證。
 
 ![記分板實際畫面。六組以不同顏色區分，第一組加分後顯示 100 分和綠色 +1 提示。](docs/images/verification/07-add-feedback.png)
 
@@ -23,4 +23,4 @@ Windows x64 單檔預覽版 `v0.1.0-preview.1`，下載後直接開啟，免安�
 
 ## 開發與驗證
 
-使用 C#、WPF 和 .NET 10 SDK。從專案根目錄執行 `./scripts/build.ps1`、`./scripts/test.ps1` 或 `./scripts/publish.ps1`。詳見[建置及發布](docs/BUILD_AND_RELEASE.md)、[驗證報告（含 SHA-256）](docs/VERIFICATION.md)和[專案進度](docs/PROJECT_STATUS.md)。
+使用 C#、WPF 和 .NET 10 SDK。從專案根目錄執行 `./scripts/build.ps1`、`./scripts/test.ps1` 或 `./scripts/publish.ps1`。詳見[建置及發布](docs/BUILD_AND_RELEASE.md)、[驗證報告（含 SHA-256）](docs/VERIFICATION.md)和[專案進度](docs/PROJECT_STATUS.md)。`v1.0.0` 的 EXE 與報告中測試的檔案具有相同 SHA-256。
