@@ -9,8 +9,12 @@ try {
     if ($files.Count -ne 1 -or $files[0].Name -ne 'ClassroomScoreboard.exe') {
         throw 'Publish directory must contain exactly ClassroomScoreboard.exe.'
     }
-    $files[0] | Select-Object Name, Length
-    Get-FileHash -LiteralPath $files[0].FullName -Algorithm SHA256
+    $file = $files[0]
+    [pscustomobject]@{
+        Path = $file.FullName
+        Bytes = $file.Length
+        SHA256 = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash
+    } | Format-List
 } finally {
     Pop-Location
 }
