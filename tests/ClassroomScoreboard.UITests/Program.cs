@@ -32,6 +32,27 @@ try
     Console.WriteLine($"Display {Screen.PrimaryScreen!.Bounds.Width}×{Screen.PrimaryScreen.Bounds.Height}, DPI {DesktopInfo.GetDpiForWindow(process.MainWindowHandle)}.");
     Capture(window, "01-scoreboard.png");
 
+    var initialTeams = boardState.GetProperty("teams").GetRawText();
+    var removeTeam = Element(window, "減少組別").AsButton();
+    var undo = Element(window, "還原上一步").AsButton();
+    for (var round = 0; round < 5; round++)
+    {
+        for (var team = 0; team < 4; team++)
+            removeTeam.Invoke();
+        WaitState(state => state.GetProperty("teams").GetArrayLength() == 2);
+        for (var team = 0; team < 4; team++)
+            undo.Invoke();
+
+        var restored = WaitState(state => state.GetProperty("teams").GetArrayLength() == 6);
+        if (process.HasExited)
+            throw new InvalidOperationException($"Scoreboard exited after Undo ({process.ExitCode:X8}).");
+        if (restored.GetProperty("teams").GetRawText() != initialTeams)
+            throw new InvalidOperationException("Undo did not restore the original teams.");
+    }
+    Assert(!undo.IsEnabled && Names(window, "+1", ControlType.Button).Length == 6,
+        "20 rapid Undo actions restore teams with animations enabled and leave the window responsive");
+    Assert(Names(window, "還原", ControlType.Text).Length > 0, "restored rows still receive Undo feedback");
+
     var original = window.BoundingRectangle;
     Drag(new Point(original.Left + 270, original.Top + 30), new Point(original.Left + 350, original.Top + 85));
     Until(() => window.BoundingRectangle.Left >= original.Left + 65, "drag move");

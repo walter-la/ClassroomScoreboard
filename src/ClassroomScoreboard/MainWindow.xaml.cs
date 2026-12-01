@@ -200,11 +200,13 @@ public partial class MainWindow : Window
 
     private void EditName(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button { DataContext: TeamRow team } || RowPart<TextBox>(team, "NameEditor") is not { } editor)
+        if (sender is not Button { DataContext: TeamRow team } ||
+            RowPart<TextBox>(team, "NameEditor") is not { } editor ||
+            RowPart<TextBlock>(team, "TeamName") is not { } name)
             return;
         editor.Text = team.Name;
         editor.Visibility = Visibility.Visible;
-        RowPart<TextBlock>(team, "TeamName")!.Visibility = Visibility.Hidden;
+        name.Visibility = Visibility.Hidden;
         editor.Focus();
         editor.SelectAll();
     }
@@ -233,9 +235,26 @@ public partial class MainWindow : Window
 
     private T? RowPart<T>(TeamRow team, string name) where T : FrameworkElement
     {
-        if (TeamList.ItemContainerGenerator.ContainerFromItem(team) is not ContentPresenter presenter)
+        if (TeamList.ItemContainerGenerator.ContainerFromItem(team) is not ContentPresenter presenter ||
+            !ReferenceEquals(presenter.Content, team))
             return null;
-        return presenter.ContentTemplate?.FindName(name, presenter) as T;
+
+        // Undo can restore a row before WPF's next layout pass applies its data template.
+        presenter.ApplyTemplate();
+        return FindRowPart<T>(presenter, name);
+    }
+
+    private static T? FindRowPart<T>(DependencyObject parent, string name) where T : FrameworkElement
+    {
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, index);
+            if (child is T element && element.Name == name)
+                return element;
+            if (FindRowPart<T>(child, name) is { } match)
+                return match;
+        }
+        return null;
     }
 
     private void ResetShortcutBoxes()
@@ -334,11 +353,11 @@ public partial class MainWindow : Window
 
     private void AnimateTeam(TeamRow team, OperationKind kind, long? delta, Motion intensity)
     {
-        if (RowPart<Border>(team, "Pulse") is not { } pulse)
+        if (RowPart<Border>(team, "Pulse") is not { } pulse ||
+            RowPart<Border>(team, "ChangeBadge") is not { } badge ||
+            RowPart<TextBlock>(team, "ChangeText") is not { } label ||
+            RowPart<TextBlock>(team, "TeamScore") is not { } score)
             return;
-        var badge = RowPart<Border>(team, "ChangeBadge")!;
-        var label = RowPart<TextBlock>(team, "ChangeText")!;
-        var score = RowPart<TextBlock>(team, "TeamScore")!;
         var (color, text) = kind switch
         {
             OperationKind.AddPoints => (Color.FromRgb(100, 246, 160), $"+{delta}"),

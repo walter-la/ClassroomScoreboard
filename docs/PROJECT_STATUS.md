@@ -1,5 +1,7 @@
 # 專案進度
 
+2026-12-01 已在本機建置修正版 `1.0.1`。GitHub `v1.0.0` 的 EXE 在連續還原已移除組別時，可能因 WPF 動畫早於列樣板套用而結束。已在舊版重現相同例外，修正版通過 20 次連續還原回歸測試、完整 FlaUI 測試及 9 項 xUnit 測試。修正版單檔位於 `artifacts/publish/ClassroomScoreboard.exe`，SHA-256 為 `EA06E3A6457B44DD3476779A4E42AA2C868E4065A4AEC1A54970CE0FE4F6EB59`。尚未發布到 GitHub。
+
 2026-12-01 交付 `0.1.0-preview.1`。功能來源與 EXE 對應到 `1d516f2cb095146b2c38f646e413ac99d7890d7d`。規格、UI 參考、原始碼、測試和 PowerShell 腳本均在本機 Git 的 `main`。
 
 | 階段 | 狀態 |
