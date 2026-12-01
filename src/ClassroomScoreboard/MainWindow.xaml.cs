@@ -17,11 +17,29 @@ namespace ClassroomScoreboard;
 
 public partial class MainWindow : Window
 {
+    private const double HorizontalChrome = 32;
+    private const double DefaultBoardScale = 0.94;
+    private const double DefaultWindowHeight = 695;
+    private const double RowFixedWidth = 26 + 74 + 18 + 12 + 44;
+    private const double ShortcutSlotWidth = 64;
+    private const double MinimumBoardWidth = 430;
+    private const double MinimumScoreWidth = 68;
+
+    public static readonly DependencyProperty BoardNameWidthProperty = DependencyProperty.Register(
+        nameof(BoardNameWidth), typeof(double), typeof(MainWindow), new PropertyMetadata(106d));
+    public static readonly DependencyProperty BoardScoreWidthProperty = DependencyProperty.Register(
+        nameof(BoardScoreWidth), typeof(double), typeof(MainWindow), new PropertyMetadata(MinimumScoreWidth));
+
+    public double BoardNameWidth => (double)GetValue(BoardNameWidthProperty);
+    public double BoardScoreWidth => (double)GetValue(BoardScoreWidthProperty);
+
     private readonly ScoreboardViewModel model;
     private readonly DispatcherTimer placementTimer;
     private readonly SoundEffects sound = new();
     private IntPtr handle;
     private WindowPlacement? previousPlacement;
+    private ScoreShortcut measuredShortcuts;
+    private double normalDesignWidth;
     private bool ready;
     private bool closing;
     private bool closeSaved;
@@ -55,10 +73,12 @@ public partial class MainWindow : Window
 
     private void FinishLoading(object sender, RoutedEventArgs e)
     {
+        MeasureBoard();
+        normalDesignWidth = BoardCanvas.Width;
         if (model.Settings.Placement is { } placement)
-            NativeWindow.Restore(handle, placement);
+            NativeWindow.Restore(handle, placement with { Width = WindowWidthForBoard(placement) });
         else
-            NativeWindow.Center(handle, 990, 695, VisualTreeHelper.GetDpi(this).DpiScaleX);
+            CenterDefaultWindow();
         SetBackground();
         StartupNotice.Visibility = model.Notice is null ? Visibility.Collapsed : Visibility.Visible;
         ResetShortcutBoxes();
@@ -77,26 +97,97 @@ public partial class MainWindow : Window
                 placementTimer.Stop();
                 if (WindowState != WindowState.Normal)
                     SystemCommands.RestoreWindow(this);
-                NativeWindow.Center(handle, 990, 695, VisualTreeHelper.GetDpi(this).DpiScaleX);
+                CenterDefaultWindow();
                 placementTimer.Stop();
             }
             previousPlacement = placement;
         }
+        if (ready && (e.PropertyName == nameof(model.TeamCount) ||
+            (e.PropertyName == nameof(model.Settings) && measuredShortcuts != model.Settings.Shortcuts.Visible)))
+            RefreshBoardSize();
         if (e.PropertyName == nameof(model.Audio) && !model.Audio)
             sound.Stop();
+    }
+
+    private void CenterDefaultWindow()
+    {
+        normalDesignWidth = BoardCanvas.Width;
+        NativeWindow.Center(handle, (int)Math.Ceiling(HorizontalChrome + BoardCanvas.Width * DefaultBoardScale),
+            (int)DefaultWindowHeight, VisualTreeHelper.GetDpi(this).DpiScaleX);
+    }
+
+    private void RefreshBoardSize()
+    {
+        MeasureBoard();
+        FitBoard();
+        MatchWindowToBoard();
+    }
+
+    private void MeasureBoard()
+    {
+        // Measure unscaled labels so the same column widths work at every window size.
+        var dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+        var nameTypeface = new Typeface(FontFamily, FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
+        var scoreTypeface = new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
+        double TextWidth(string text, Typeface typeface, double size) =>
+            new FormattedText(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, typeface, size, Brushes.White, dpi)
+                .WidthIncludingTrailingWhitespace;
+
+        var nameWidth = Math.Clamp(Math.Ceiling(model.Teams.Max(team => TextWidth(team.Name, nameTypeface, 35))) + 2, 106, 285);
+        var scoreWidth = Math.Clamp(Math.Ceiling(model.Teams.Max(team =>
+            TextWidth(team.Score.ToString(CultureInfo.CurrentCulture), scoreTypeface, 55))) + 3, MinimumScoreWidth, 220);
+        SetValue(BoardNameWidthProperty, nameWidth);
+        SetValue(BoardScoreWidthProperty, scoreWidth);
+        measuredShortcuts = model.Settings.Shortcuts.Visible;
+        var buttonCount = model.ShortcutOptions.Values.Count(option => option.IsShown);
+        BoardCanvas.Width = Math.Max(MinimumBoardWidth,
+            RowFixedWidth + nameWidth + scoreWidth + buttonCount * ShortcutSlotWidth + SystemParameters.VerticalScrollBarWidth + 4);
+    }
+
+    private double WindowWidthForBoard(WindowPlacement placement)
+    {
+        if (placement.BoardDesignWidth == BoardCanvas.Width)
+            return placement.Width;
+
+        var dpi = VisualTreeHelper.GetDpi(this).DpiScaleX;
+        var scale = placement.BoardDesignWidth is double referenceWidth
+            ? (placement.Width / dpi - HorizontalChrome) / referenceWidth
+            : DefaultBoardScale;
+        return Math.Round(Math.Max(MinWidth, HorizontalChrome + BoardCanvas.Width * scale) * dpi);
+    }
+
+    private void MatchWindowToBoard()
+    {
+        if (!ready || WindowState != WindowState.Normal || normalDesignWidth == BoardCanvas.Width ||
+            NativeWindow.GetPlacement(handle) is not { } placement)
+            return;
+
+        var width = WindowWidthForBoard(placement with { BoardDesignWidth = normalDesignWidth });
+        normalDesignWidth = BoardCanvas.Width;
+        NativeWindow.Restore(handle, placement with { Width = width });
+        PlacementChanged(this, EventArgs.Empty);
+    }
+
+    protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
+    {
+        base.OnDpiChanged(oldDpi, newDpi);
+        if (ready)
+            _ = Dispatcher.BeginInvoke(DispatcherPriority.Loaded, RefreshBoardSize);
     }
 
     private void SetBackground() => Shell.Background =
         new SolidColorBrush(Color.FromArgb((byte)Math.Round(model.BackgroundLevel * 255 / 100), 14, 24, 43));
 
     private void FitBoard(object sender, SizeChangedEventArgs e)
+        => FitBoard();
+
+    private void FitBoard()
     {
-        if (BoardViewport.ActualWidth <= 0 || BoardViewport.ActualHeight <= 0)
+        if (BoardViewport.ActualWidth <= 0 || BoardViewport.ActualHeight <= 0 || !double.IsFinite(BoardCanvas.Width))
             return;
 
-        const double designWidth = 1040;
         const double sixRowsWithControls = 580;
-        var widthScale = BoardViewport.ActualWidth / designWidth;
+        var widthScale = BoardViewport.ActualWidth / BoardCanvas.Width;
         var heightScale = BoardViewport.ActualHeight / sixRowsWithControls;
         // Keep card text readable on short displays; rows scroll under the fixed toolbar.
         var scale = Math.Min(widthScale, Math.Max(0.58, heightScale));
@@ -116,7 +207,7 @@ public partial class MainWindow : Window
     {
         placementTimer.Stop();
         if (handle != IntPtr.Zero && WindowState == WindowState.Normal && NativeWindow.GetPlacement(handle) is { } placement)
-            model.SetPlacement(placement);
+            model.SetPlacement(placement with { BoardDesignWidth = normalDesignWidth });
     }
 
     private void WindowStateChanged(object? sender, EventArgs e)
@@ -126,6 +217,8 @@ public partial class MainWindow : Window
         MaximizeButton.Content = maximized ? "❐" : "□";
         System.Windows.Automation.AutomationProperties.SetName(MaximizeButton, maximized ? "還原視窗" : "最大化");
         PlacementChanged(sender, e);
+        if (WindowState == WindowState.Normal)
+            _ = Dispatcher.BeginInvoke(DispatcherPriority.Loaded, MatchWindowToBoard);
     }
 
     private void DragWindow(object sender, MouseButtonEventArgs e)

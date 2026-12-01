@@ -7,7 +7,7 @@ public sealed record Team(Guid Id, string Name, int Score, string Color);
 
 public enum Motion { Subtle, Normal, Lively }
 
-public sealed record WindowPlacement(double X, double Y, double Width, double Height);
+public sealed record WindowPlacement(double X, double Y, double Width, double Height, double? BoardDesignWidth = null);
 
 [Flags]
 public enum ScoreShortcut
@@ -93,7 +93,8 @@ public sealed record AppSettings
         Shortcuts.IsValid && Enum.IsDefined(Intensity) &&
         (Placement is null || (double.IsFinite(Placement.X) && double.IsFinite(Placement.Y) &&
          double.IsFinite(Placement.Width) && double.IsFinite(Placement.Height) &&
-         Placement.Width > 0 && Placement.Height > 0));
+         Placement.Width > 0 && Placement.Height > 0 &&
+         (Placement.BoardDesignWidth is not double boardWidth || (double.IsFinite(boardWidth) && boardWidth > 0))));
 }
 
 public enum OperationKind { AddPoints, DeductPoints, Rename, AddTeam, RemoveTeam, Reset, Undo, Settings, Window, Startup, Shutdown, Recovery, SaveFailure }

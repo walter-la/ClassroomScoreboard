@@ -50,11 +50,11 @@
   </Style>
 
   <Style x:Key="PointsButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-    <Setter Property="Width" Value="71"/>
-    <Setter Property="Height" Value="32"/>
-    <Setter Property="Margin" Value="0,2,8,2"/>
+    <Setter Property="Width" Value="58"/>
+    <Setter Property="Height" Value="38"/>
+    <Setter Property="Margin" Value="0,0,6,0"/>
     <Setter Property="Padding" Value="2"/>
-    <Setter Property="FontSize" Value="19"/>
+    <Setter Property="FontSize" Value="17"/>
     <Setter Property="Background" Value="#183756"/>
     <Setter Property="BorderBrush" Value="#4B87B3"/>
     <Style.Triggers>

@@ -31,6 +31,8 @@ try
     Assert(Names(window, "+1", ControlType.Button).Length == 6, "each initial team has a point button");
     Assert(new[] { "+5", "+10", "−1" }.All(label => Names(window, label, ControlType.Button).Length == 6) &&
         Names(window, "−5", ControlType.Button).Length == 0, "default shortcuts are +1, +5, +10 and −1");
+    var dpiScale = DesktopInfo.GetDpiForWindow(process.MainWindowHandle) / 96d;
+    Assert(boardWidth / dpiScale < 760, "default four-shortcut window opens at a compact width");
     Console.WriteLine($"Display {Screen.PrimaryScreen!.Bounds.Width}×{Screen.PrimaryScreen.Bounds.Height}, DPI {DesktopInfo.GetDpiForWindow(process.MainWindowHandle)}.");
     Capture(window, "01-scoreboard.png");
 
@@ -72,11 +74,16 @@ try
     Invoke(window, "切換永遠置頂");
     Until(() => window.Patterns.Window.Pattern.IsTopmost.Value, "topmost turns on");
 
-    var initialButtonWidth = Names(window, "+1", ControlType.Button)[0].BoundingRectangle.Width;
+    var initialButton = Names(window, "+1", ControlType.Button)[0].BoundingRectangle;
     Invoke(window, "最大化");
     Until(() => window.Patterns.Window.Pattern.WindowVisualState.Value == WindowVisualState.Maximized, "maximize");
     if (window.BoundingRectangle.Width > boardWidth + 40)
-        Assert(Names(window, "+1", ControlType.Button)[0].BoundingRectangle.Width > initialButtonWidth, "scoreboard controls scale up");
+    {
+        var enlargedButton = Names(window, "+1", ControlType.Button)[0].BoundingRectangle;
+        Assert(enlargedButton.Width > initialButton.Width &&
+            Math.Abs((double)enlargedButton.Width / enlargedButton.Height - (double)initialButton.Width / initialButton.Height) < 0.09,
+            "scoreboard controls scale up proportionally");
+    }
     Capture(window, "02-maximized.png");
     Invoke(window, "還原視窗");
     Until(() => window.Patterns.Window.Pattern.WindowVisualState.Value == WindowVisualState.Normal, "restore");
@@ -139,6 +146,7 @@ try
     Element(window, "搜尋操作紀錄").AsTextBox().Text = "藍鯨隊";
     Until(() => Element(window, "操作紀錄表格").AsDataGridView().Rows.Length > 0, "history search returns rows");
 
+    var fourShortcutWidth = window.BoundingRectangle.Width;
     SelectTab(window, "設定");
     Assert(Names(window, "操作紀錄表格", ControlType.DataGrid).Length == 0, "settings tab hides history");
     Option(window, "+5").IsChecked = false;
@@ -148,6 +156,8 @@ try
         "last visible plus button cannot be hidden");
     WaitState(state => state.GetProperty("settings").GetProperty("shortcutPreferences").GetProperty("visible").GetString() == "PlusOne");
     SelectTab(window, "記分板");
+    Until(() => window.BoundingRectangle.Width <= fourShortcutWidth - 100 * dpiScale, "window contracts when three shortcuts are hidden");
+    var oneShortcutWidth = window.BoundingRectangle.Width;
     Capture(window, "10-single-shortcut.png");
     Until(() => Names(window, "+1", ControlType.Button).Length == 1 &&
         new[] { "+5", "+10", "−1" }.All(label => Names(window, label, ControlType.Button).Length == 0),
@@ -180,10 +190,16 @@ try
     Capture(window, "06-settings.png");
 
     SelectTab(window, "記分板");
+    Until(() => window.BoundingRectangle.Width >= oneShortcutWidth + 250 * dpiScale, "window expands when more shortcuts are shown");
     Capture(window, "09-all-shortcuts.png");
     var allShortcuts = new[] { "PlusOne", "PlusFive", "PlusTen", "CustomPlus", "MinusOne", "MinusFive", "MinusTen", "CustomMinus" };
     Until(() => allShortcuts.All(id => Shortcut(window, id) is { BoundingRectangle.Width: > 0 }),
         "all eight shortcuts can be enabled together");
+    var firstShortcut = Shortcut(window, "PlusOne")!.BoundingRectangle;
+    var lastShortcut = Shortcut(window, "CustomMinus")!.BoundingRectangle;
+    var scoreBounds = window.FindFirstDescendant(condition => condition.ByAutomationId("TeamScore"))!.BoundingRectangle;
+    Assert(Math.Abs(firstShortcut.Top - lastShortcut.Top) <= 2 && firstShortcut.Left - scoreBounds.Right < 72 * dpiScale,
+        "shortcuts stay in one row near the score");
     Shortcut(window, "MinusFive")!.Click();
     WaitState(state => Score(state) == 94);
     Shortcut(window, "MinusTen")!.Click();
@@ -195,6 +211,7 @@ try
     WaitState(state => Score(state) == 99);
     Shortcut(window, "CustomPlus")!.Click();
     WaitState(state => Score(state) == 103);
+    var eightShortcutWidth = window.BoundingRectangle.Width;
     Console.WriteLine("PASS eight shortcuts fit the row and all four new shortcuts apply their configured scores");
 
     Invoke(window, "最小化");
@@ -214,6 +231,7 @@ try
     Assert(Shortcut(window, "CustomPlus") is { BoundingRectangle.Width: > 0 } &&
         Shortcut(window, "CustomMinus") is { BoundingRectangle.Width: > 0 },
         "one team and both custom shortcuts restored, scoreboard selected");
+    Assert(Math.Abs(window.BoundingRectangle.Width - eightShortcutWidth) <= 3, "compact window width is restored");
     Assert(WaitState(state => Score(state) == 103).GetProperty("teams").GetArrayLength() == 1, "persisted score and teams");
     Invoke(window, "還原上一步");
     WaitState(state => Score(state) == 99);
