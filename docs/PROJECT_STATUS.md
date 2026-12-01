@@ -1,5 +1,7 @@
 # 專案進度
 
+2026-12-01 完成 `1.2.0` 本機版。組名與淡藍分數以細線區分，視窗寬度依內容及可見的快捷按鈕縮展。Windows 11、100% DPI、預設縮放下，FlaUI 擷取 1／4／8 個按鈕的視窗寬度分別為 441／626／861 px。等比例縮放、重啟復原、10 項 xUnit 測試、完整桌面測試、PowerPoint 編輯及單螢幕全螢幕放映置頂均通過。本機 `artifacts/publish/ClassroomScoreboard.exe` 由提交 `78e0662` 建置，大小 140,119,917 bytes，SHA-256 為 `3C2174D094E96B34755BFA24738219309C0366E24888A6D69A6C0BF9C8BB2ABC`，尚未發布到 GitHub。
+
 2026-12-01 完成 `1.1.0` 本機版。記分板的分數移至共用組名欄右側，鉛筆移到每列最右側。設定可從六個固定與兩個自訂按鈕中選擇，至少保留一個加分選項。已在 Windows 11 以 FlaUI 驗證長組名對齊、八個按鈕顯示、加扣分、舊版 Undo 回歸和重啟保存，10 項 xUnit 測試通過。PowerPoint 編輯模式及單螢幕全螢幕放映置頂均通過。首次讀取舊設定時的分值對應方式見[資料模型](DATA_MODEL.md)。本機單檔位於 `artifacts/publish/ClassroomScoreboard.exe`，建置來源為提交 df40042，大小為 140,115,309 bytes，SHA-256 為 D78E566EB4D170EC4B1D60A17B93C7AEE67C2AFFE444DA723A3B21B29E1B2662。GitHub 下載仍為 `v1.0.1`。
 
 2026-12-01 已發布修正版 `v1.0.1`。`v1.0.0` 在連續還原已移除組別時，可能因 WPF 動畫早於列樣板套用而結束。已在舊版重現相同例外，修正版通過 20 次連續還原回歸測試、完整 FlaUI 測試及 9 項 xUnit 測試。GitHub 下載附件與本機 `artifacts/publish/ClassroomScoreboard.exe` 的 SHA-256 均為 `CA9508A319FA76D5A8BEA7713EDABA7C26176FBF56FB8353E4EF69A4BFEC9656`。建置來源為提交 `71d3374`。[GitHub 發布頁面](https://github.com/walter-la/ClassroomScoreboard/releases/tag/v1.0.1)
