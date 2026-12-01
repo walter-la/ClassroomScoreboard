@@ -1,0 +1,16 @@
+.dotnet/
+.nuget/
+**/bin/
+**/obj/
+.vs/
+artifacts/
+publish/
+TestResults/
+*.user
+*.suo
+*.tmp
+*.exe
+*.pfx
+*.snk
+state*.json
+application.log
