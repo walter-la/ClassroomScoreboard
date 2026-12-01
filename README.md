@@ -1,19 +1,26 @@
 # 課堂分組記分板
 
-可浮動置頂的 Windows 桌面記分板，適合搭配課堂投影、簡報或瀏覽器。
+**一邊放簡報，一邊替各組加分。** 這是給老師上課、分組競賽和課堂遊戲用的 Windows 記分板。半透明視窗可置頂疊在 PowerPoint 或瀏覽器前方，讓學生看清楚組名、分數和加扣分提示。
 
-## 老師使用方式
+**[下載 ClassroomScoreboard.exe](https://github.com/walter-la/ClassroomScoreboard/releases/download/v0.1.0-preview.1/ClassroomScoreboard.exe)** · [查看版本與下載附件](https://github.com/walter-la/ClassroomScoreboard/releases/tag/v0.1.0-preview.1)
 
-1. 開啟 `ClassroomScoreboard.exe`。初次啟動會有六組，每組零分。拖曳淺色標題文字旁的區域可移動視窗。若需要將記分板留在簡報前方，確認標題列顯示「置頂中」。
-2. 點每組右側的加扣分按鈕。用鉛筆編輯組名，按 Enter 確認或 Esc 取消。底部的增減組別按鈕會在最後新增或移除一組。
-3. 點「還原上一步」可逐筆還原。點「重設分數」可全部歸零，組名與操作紀錄仍會保留。活動結束可最大化記分板放大分數。
-4. 到「操作紀錄」依組別或類型查詢、搜尋並匯出目前篩選的 CSV。可直接用 Excel 開啟。
-5. 到「設定」調整背景、快捷分值、動畫與音效。快捷分值按 Enter 或離開欄位即套用。資料會自動儲存，右下角顯示狀態。若顯示尚未儲存，請查看提示並使用「重試儲存」。
+Windows x64 單檔預覽版 `v0.1.0-preview.1`，下載後直接開啟，免安裝、可離線使用。已在 Windows 11 驗證。Windows 10、教室外接投影及 PowerPoint 簡報者模式仍待實機驗證。
 
-計分、歷史、設定及可還原的操作會保存在 `%LOCALAPPDATA%\ClassroomScoreboard`。發現損毀時請先保留主檔、備份和損毀副本。付給老師的發布資料夾只有 EXE，Windows 執行時會解壓必要原生元件並建立資料目錄。
+![記分板實際畫面。六組以不同顏色區分，第一組加分後顯示 100 分和綠色 +1 提示。](docs/images/verification/07-add-feedback.png)
 
-## 開發與交付
+## 上課怎麼用
 
-目前交付版本為 `0.1.0-preview.1`，以 Windows 11 實測結果為準。Windows 10 與教室投影相容性請見 [驗證報告](docs/VERIFICATION.md)。
+1. **開啟就能計分。** 預設六組，按「新增組別」或「減少組別」調整數量。點鉛筆修改組名，按 Enter 確認，按 Esc 取消。
+2. **投影時邊講邊記分。** 拖曳標題列把視窗放到投影片一角，確認標題列顯示「置頂中」。用每組右側按鈕加扣分，學生能從大字分數和不同顏色的動畫看出哪組有變動。
+3. **按錯可以還原，結算可直接放大。** 點「還原上一步」逐筆撤銷。活動結束按最大化放大組名與分數。點「重設分數」可全部歸零，保留組名與操作紀錄。
+4. **下一堂課可以接著用。** 分數、組名及可還原的步驟會自動儲存。到「操作紀錄」可查詢某組的得分過程或匯出 CSV。到「設定」可調整透明度、快捷分值、動畫及音量。
 
-需 .NET 10 SDK。從專案根目錄執行 `./scripts/build.ps1`、`./scripts/test.ps1` 與 `./scripts/publish.ps1`。詳細命令和環境前提見 [建置及發布](docs/BUILD_AND_RELEASE.md)。[需求](docs/REQUIREMENTS.md)、[資料格式](docs/DATA_MODEL.md)、[專案進度](docs/PROJECT_STATUS.md) 是後續維護入口。
+| 操作紀錄 | 設定 |
+| --- | --- |
+| ![操作紀錄實際畫面，顯示組別、分數變動和前後分數。](docs/images/verification/05-history.png) | ![設定實際畫面，可調整背景透明度、快捷計分、動畫與音量。](docs/images/verification/06-settings.png) |
+
+右下角會顯示儲存狀態。若出現「尚未儲存」，請查看提示並按「重試儲存」。資料保存在這台電腦的 `%LOCALAPPDATA%\ClassroomScoreboard`。
+
+## 開發與驗證
+
+使用 C#、WPF 和 .NET 10 SDK。從專案根目錄執行 `./scripts/build.ps1`、`./scripts/test.ps1` 或 `./scripts/publish.ps1`。詳見[建置及發布](docs/BUILD_AND_RELEASE.md)、[驗證報告（含 SHA-256）](docs/VERIFICATION.md)和[專案進度](docs/PROJECT_STATUS.md)。
