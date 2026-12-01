@@ -1,4 +1,5 @@
 using ClassroomScoreboard.Core;
+using System.Text.Json.Nodes;
 using Xunit;
 
 namespace ClassroomScoreboard.Tests;
@@ -6,6 +7,44 @@ namespace ClassroomScoreboard.Tests;
 public sealed class StateStoreTests : IDisposable
 {
     private readonly string path = Path.Combine(Path.GetTempPath(), $"ClassroomScoreboard-test-{Guid.NewGuid():N}");
+
+    [Fact]
+    public void LegacySettingsLoadAndNewShortcutPreferencesRoundTrip()
+    {
+        var store = new StateStore(path);
+        var board = new Scoreboard(ScoreboardState.Create());
+        var first = board.State.Teams[0].Id;
+        board.Score(first, 8);
+        board.ChangeSettings(new AppSettings { AddOne = 7, AddThree = 11, Deduct = 9 });
+        store.Save(board.State);
+
+        var file = Path.Combine(path, "state.json");
+        var legacy = JsonNode.Parse(File.ReadAllText(file))!.AsObject();
+        legacy["settings"]!.AsObject().Remove("shortcutPreferences");
+        File.WriteAllText(file, legacy.ToJsonString());
+
+        var loaded = store.Load();
+        Assert.False(loaded.ReadOnly);
+        Assert.Equal(8, loaded.State.Teams[0].Score);
+        Assert.Equal(new ScoreShortcuts(ScoreShortcut.PlusFive | ScoreShortcut.CustomPlus | ScoreShortcut.CustomMinus, 7, 9),
+            loaded.State.Settings.Shortcuts);
+        Assert.Equal(11, loaded.State.Settings.AddThree);
+        Assert.Single(loaded.State.Undo);
+
+        var edited = new Scoreboard(loaded.State);
+        Assert.Throws<ArgumentException>(() => edited.ChangeSettings(loaded.State.Settings with
+        {
+            ShortcutPreferences = new(ScoreShortcut.MinusOne)
+        }));
+        var options = new ScoreShortcuts(ScoreShortcut.PlusOne | ScoreShortcut.MinusTen | ScoreShortcut.CustomMinus, 20, 12);
+        edited.ChangeSettings(loaded.State.Settings with { ShortcutPreferences = options });
+        store.Save(edited.State);
+        var saved = store.Load().State;
+        Assert.Equal(options, saved.Settings.Shortcuts);
+        Assert.Equal(-12, saved.Settings.Shortcuts.Delta(ScoreShortcut.CustomMinus));
+        Assert.Equal(8, saved.Teams[0].Score);
+        Assert.Single(saved.Undo);
+    }
 
     [Fact]
     public async Task LatestAsyncCommitRetainsEveryEventAndUndo()

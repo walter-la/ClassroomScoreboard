@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Text.Json.Serialization;
 
 namespace ClassroomScoreboard.Core;
 
@@ -7,6 +8,63 @@ public sealed record Team(Guid Id, string Name, int Score, string Color);
 public enum Motion { Subtle, Normal, Lively }
 
 public sealed record WindowPlacement(double X, double Y, double Width, double Height);
+
+[Flags]
+public enum ScoreShortcut
+{
+    None = 0,
+    PlusOne = 1, PlusFive = 2, PlusTen = 4, CustomPlus = 8,
+    MinusOne = 16, MinusFive = 32, MinusTen = 64, CustomMinus = 128
+}
+
+public sealed record ScoreShortcuts(ScoreShortcut Visible, int CustomAdd = 3, int CustomDeduct = 3)
+{
+    public const ScoreShortcut Positive = ScoreShortcut.PlusOne | ScoreShortcut.PlusFive |
+        ScoreShortcut.PlusTen | ScoreShortcut.CustomPlus;
+    private const ScoreShortcut All = Positive | ScoreShortcut.MinusOne | ScoreShortcut.MinusFive |
+        ScoreShortcut.MinusTen | ScoreShortcut.CustomMinus;
+
+    [JsonIgnore]
+    public bool IsValid => (Visible & Positive) != 0 && (Visible & ~All) == 0 &&
+        IsValidAmount(CustomAdd) && IsValidAmount(CustomDeduct);
+
+    public static bool IsValidAmount(int value) => value is >= 1 and <= 9999;
+    public bool Shows(ScoreShortcut shortcut) => (Visible & shortcut) != 0;
+
+    public int Delta(ScoreShortcut shortcut) => shortcut switch
+    {
+        ScoreShortcut.PlusOne => 1,
+        ScoreShortcut.PlusFive => 5,
+        ScoreShortcut.PlusTen => 10,
+        ScoreShortcut.CustomPlus => CustomAdd,
+        ScoreShortcut.MinusOne => -1,
+        ScoreShortcut.MinusFive => -5,
+        ScoreShortcut.MinusTen => -10,
+        ScoreShortcut.CustomMinus => -CustomDeduct,
+        _ => throw new ArgumentOutOfRangeException(nameof(shortcut))
+    };
+
+    internal static ScoreShortcuts FromLegacy(int addOne, int addTwo, int addThree, int deduct)
+    {
+        var visible = deduct switch
+        {
+            1 => ScoreShortcut.MinusOne, 5 => ScoreShortcut.MinusFive, 10 => ScoreShortcut.MinusTen,
+            _ => ScoreShortcut.CustomMinus
+        };
+        int? customAdd = null;
+        foreach (var value in new[] { addOne, addTwo, addThree })
+        {
+            visible |= value switch
+            {
+                1 => ScoreShortcut.PlusOne, 5 => ScoreShortcut.PlusFive, 10 => ScoreShortcut.PlusTen,
+                _ => ScoreShortcut.CustomPlus
+            };
+            if (value is not (1 or 5 or 10))
+                customAdd ??= value;
+        }
+        return new(visible, customAdd ?? 3, visible.HasFlag(ScoreShortcut.CustomMinus) ? deduct : 3);
+    }
+}
 
 public sealed record AppSettings
 {
@@ -17,6 +75,7 @@ public sealed record AppSettings
     public int AddTwo { get; init; } = 5;
     public int AddThree { get; init; } = 10;
     public int Deduct { get; init; } = 1;
+    public ScoreShortcuts? ShortcutPreferences { get; init; }
     public bool Animate { get; init; } = true;
     public Motion Intensity { get; init; } = Motion.Normal;
     public bool Audio { get; init; } = true;
@@ -24,15 +83,17 @@ public sealed record AppSettings
     public bool UndoAudio { get; init; } = true;
     public bool ResetAudio { get; init; } = true;
 
+    [JsonIgnore]
+    public ScoreShortcuts Shortcuts => ShortcutPreferences ?? ScoreShortcuts.FromLegacy(AddOne, AddTwo, AddThree, Deduct);
+
     public bool IsValid =>
         Background is >= 40 and <= 100 && Volume is >= 0 and <= 100 &&
-        ValidShortcut(AddOne) && ValidShortcut(AddTwo) && ValidShortcut(AddThree) &&
-        ValidShortcut(Deduct) && Enum.IsDefined(Intensity) &&
+        ScoreShortcuts.IsValidAmount(AddOne) && ScoreShortcuts.IsValidAmount(AddTwo) &&
+        ScoreShortcuts.IsValidAmount(AddThree) && ScoreShortcuts.IsValidAmount(Deduct) &&
+        Shortcuts.IsValid && Enum.IsDefined(Intensity) &&
         (Placement is null || (double.IsFinite(Placement.X) && double.IsFinite(Placement.Y) &&
          double.IsFinite(Placement.Width) && double.IsFinite(Placement.Height) &&
          Placement.Width > 0 && Placement.Height > 0));
-
-    private static bool ValidShortcut(int value) => value is >= 1 and <= 9999;
 }
 
 public enum OperationKind { AddPoints, DeductPoints, Rename, AddTeam, RemoveTeam, Reset, Undo, Settings, Window, Startup, Shutdown, Recovery, SaveFailure }

@@ -29,6 +29,8 @@ try
     Assert(window.Patterns.Window.Pattern.IsTopmost.Value, "default window is topmost");
     Assert(!Element(window, "還原上一步").IsEnabled, "Undo disabled on startup");
     Assert(Names(window, "+1", ControlType.Button).Length == 6, "each initial team has a point button");
+    Assert(new[] { "+5", "+10", "−1" }.All(label => Names(window, label, ControlType.Button).Length == 6) &&
+        Names(window, "−5", ControlType.Button).Length == 0, "default shortcuts are +1, +5, +10 and −1");
     Console.WriteLine($"Display {Screen.PrimaryScreen!.Bounds.Width}×{Screen.PrimaryScreen.Bounds.Height}, DPI {DesktopInfo.GetDpiForWindow(process.MainWindowHandle)}.");
     Capture(window, "01-scoreboard.png");
 
@@ -80,6 +82,16 @@ try
     Until(() => window.Patterns.Window.Pattern.WindowVisualState.Value == WindowVisualState.Normal, "restore");
     Assert(Math.Abs(window.BoundingRectangle.Width - boardWidth) <= 2, "restore width");
 
+    var initialScoreLeft = ScoreColumns(window)[0];
+    Invoke(window, "編輯第 1 組名稱");
+    var longEditor = Element(window, "組別名稱").AsTextBox();
+    longEditor.Text = "全班科學探索超長隊伍名稱";
+    Keyboard.Type(VirtualKeyShort.RETURN);
+    Until(() => ScoreColumns(window) is { Length: 6 } columns &&
+        columns[0] >= initialScoreLeft + 40 && columns.All(left => Math.Abs(left - columns[0]) <= 2),
+        "scores align to the longest name");
+    Console.WriteLine("PASS all six scores shift together when a longer team name is saved");
+
     Invoke(window, "編輯第 1 組名稱");
     var editor = Element(window, "組別名稱").AsTextBox();
     editor.Text = "藍鯨隊";
@@ -129,15 +141,38 @@ try
 
     SelectTab(window, "設定");
     Assert(Names(window, "操作紀錄表格", ControlType.DataGrid).Length == 0, "settings tab hides history");
+    Option(window, "+5").IsChecked = false;
+    Option(window, "+10").IsChecked = false;
+    Option(window, "−1").IsChecked = false;
+    Assert(!Option(window, "+1").IsEnabled && Option(window, "+1").IsChecked == true,
+        "last visible plus button cannot be hidden");
+    WaitState(state => state.GetProperty("settings").GetProperty("shortcutPreferences").GetProperty("visible").GetString() == "PlusOne");
+    SelectTab(window, "記分板");
+    Capture(window, "10-single-shortcut.png");
+    Until(() => Names(window, "+1", ControlType.Button).Length == 1 &&
+        new[] { "+5", "+10", "−1" }.All(label => Names(window, label, ControlType.Button).Length == 0),
+        "unchecked shortcuts are hidden on the scoreboard");
+    Console.WriteLine("PASS unchecked shortcuts are hidden on the scoreboard");
+
+    SelectTab(window, "設定");
+    foreach (var label in new[] { "+5", "+10", "−1", "−5", "−10", "自訂加分", "自訂扣分" })
+        Option(window, label).IsChecked = true;
     Names(window, "背景不透明度", ControlType.Slider).Single().Patterns.RangeValue.Pattern.SetValue(78);
     Names(window, "音量", ControlType.Slider).Single().Patterns.RangeValue.Pattern.SetValue(20);
     Element(window, "分數異動動畫").AsCheckBox().IsChecked = false;
     Element(window, "分數異動音效").AsCheckBox().IsChecked = false;
-    var shortcut = Names(window, "加分一", ControlType.Edit).Single().AsTextBox();
+    var shortcut = Names(window, "自訂加分分值", ControlType.Edit).Single().AsTextBox();
     shortcut.Focus();
     shortcut.Text = "4";
     Keyboard.Type(VirtualKeyShort.RETURN);
-    WaitState(state => state.GetProperty("settings").GetProperty("addOne").GetInt32() == 4 &&
+    var deduct = Names(window, "自訂扣分分值", ControlType.Edit).Single().AsTextBox();
+    deduct.Focus();
+    deduct.Text = "7";
+    Keyboard.Type(VirtualKeyShort.RETURN);
+    WaitState(state => state.GetProperty("settings").GetProperty("shortcutPreferences").GetProperty("visible").GetString() ==
+            "PlusOne, PlusFive, PlusTen, CustomPlus, MinusOne, MinusFive, MinusTen, CustomMinus" &&
+        state.GetProperty("settings").GetProperty("shortcutPreferences").GetProperty("customAdd").GetInt32() == 4 &&
+        state.GetProperty("settings").GetProperty("shortcutPreferences").GetProperty("customDeduct").GetInt32() == 7 &&
         state.GetProperty("settings").GetProperty("background").GetInt32() == 78 &&
         state.GetProperty("settings").GetProperty("volume").GetInt32() == 20 &&
         !state.GetProperty("settings").GetProperty("animate").GetBoolean() &&
@@ -145,8 +180,22 @@ try
     Capture(window, "06-settings.png");
 
     SelectTab(window, "記分板");
-    Invoke(window, "+4");
+    Capture(window, "09-all-shortcuts.png");
+    var allShortcuts = new[] { "PlusOne", "PlusFive", "PlusTen", "CustomPlus", "MinusOne", "MinusFive", "MinusTen", "CustomMinus" };
+    Until(() => allShortcuts.All(id => Shortcut(window, id) is { BoundingRectangle.Width: > 0 }),
+        "all eight shortcuts can be enabled together");
+    Shortcut(window, "MinusFive")!.Click();
+    WaitState(state => Score(state) == 94);
+    Shortcut(window, "MinusTen")!.Click();
+    WaitState(state => Score(state) == 84);
+    Shortcut(window, "CustomMinus")!.Click();
+    WaitState(state => Score(state) == 77);
+    for (var move = 0; move < 3; move++)
+        Invoke(window, "還原上一步");
+    WaitState(state => Score(state) == 99);
+    Shortcut(window, "CustomPlus")!.Click();
     WaitState(state => Score(state) == 103);
+    Console.WriteLine("PASS eight shortcuts fit the row and all four new shortcuts apply their configured scores");
 
     Invoke(window, "最小化");
     Until(() => window.Patterns.Window.Pattern.WindowVisualState.Value == WindowVisualState.Minimized, "minimize");
@@ -162,7 +211,9 @@ try
     process.Dispose();
     process = Start();
     window = MainWindow(process);
-    Assert(Names(window, "+4", ControlType.Button).Length == 1, "one team and custom shortcuts restored, scoreboard selected");
+    Assert(Shortcut(window, "CustomPlus") is { BoundingRectangle.Width: > 0 } &&
+        Shortcut(window, "CustomMinus") is { BoundingRectangle.Width: > 0 },
+        "one team and both custom shortcuts restored, scoreboard selected");
     Assert(WaitState(state => Score(state) == 103).GetProperty("teams").GetArrayLength() == 1, "persisted score and teams");
     Invoke(window, "還原上一步");
     WaitState(state => Score(state) == 99);
@@ -256,6 +307,15 @@ static void Drag(Point from, Point to)
 
 static JsonElement FirstTeam(JsonElement state) => state.GetProperty("teams")[0];
 static int Score(JsonElement state) => FirstTeam(state).GetProperty("score").GetInt32();
+
+static int[] ScoreColumns(Window window) => window.FindAllDescendants(condition => condition.ByAutomationId("TeamScore"))
+    .Select(score => score.BoundingRectangle.Left).ToArray();
+
+static FlaUI.Core.AutomationElements.CheckBox Option(Window window, string label) =>
+    Names(window, label, ControlType.CheckBox).Single().AsCheckBox();
+
+static FlaUI.Core.AutomationElements.Button? Shortcut(Window window, string id) =>
+    window.FindFirstDescendant(condition => condition.ByAutomationId(id))?.AsButton();
 
 static AutomationElement[] Names(Window window, string name, ControlType type) =>
     window.FindAllDescendants(condition => condition.ByName(name).And(condition.ByControlType(type)));

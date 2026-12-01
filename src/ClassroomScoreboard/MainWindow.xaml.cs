@@ -194,8 +194,8 @@ public partial class MainWindow : Window
 
     private void ScoreTeam(object sender, RoutedEventArgs e)
     {
-        if (sender is Button { Tag: string shortcut, DataContext: TeamRow team })
-            model.Score(team.Id, shortcut);
+        if (sender is Button { DataContext: ShortcutOption option, Tag: TeamRow team })
+            model.Score(team.Id, option.Shortcut);
     }
 
     private void EditName(object sender, RoutedEventArgs e)
@@ -259,10 +259,8 @@ public partial class MainWindow : Window
 
     private void ResetShortcutBoxes()
     {
-        Shortcut1.Text = model.Settings.AddOne.ToString(CultureInfo.InvariantCulture);
-        Shortcut2.Text = model.Settings.AddTwo.ToString(CultureInfo.InvariantCulture);
-        Shortcut3.Text = model.Settings.AddThree.ToString(CultureInfo.InvariantCulture);
-        Shortcut4.Text = model.Settings.Deduct.ToString(CultureInfo.InvariantCulture);
+        CustomAddBox.Text = model.Settings.Shortcuts.CustomAdd.ToString(CultureInfo.InvariantCulture);
+        CustomDeductBox.Text = model.Settings.Shortcuts.CustomDeduct.ToString(CultureInfo.InvariantCulture);
     }
 
     private void ShortcutKey(object sender, KeyEventArgs e)
@@ -284,17 +282,15 @@ public partial class MainWindow : Window
 
     private void ApplyShortcuts()
     {
-        var boxes = new[] { Shortcut1, Shortcut2, Shortcut3, Shortcut4 };
-        var values = new int[boxes.Length];
-        for (var i = 0; i < boxes.Length; i++)
+        if (!int.TryParse(CustomAddBox.Text, NumberStyles.None, CultureInfo.InvariantCulture, out var add) ||
+            !int.TryParse(CustomDeductBox.Text, NumberStyles.None, CultureInfo.InvariantCulture, out var deduct) ||
+            !ScoreShortcuts.IsValidAmount(add) || !ScoreShortcuts.IsValidAmount(deduct))
         {
-            if (int.TryParse(boxes[i].Text, NumberStyles.None, CultureInfo.InvariantCulture, out values[i]) && values[i] is >= 1 and <= 9999)
-                continue;
-            model.InputStatus = "快捷計分請輸入 1 至 9999 的整數，扣分欄填入扣除的分值。";
+            model.InputStatus = "自訂分值請填入 1 至 9999 的整數，扣分欄填入要扣除的分值。";
             return;
         }
         model.InputStatus = "";
-        model.SetShortcuts(values[0], values[1], values[2], values[3]);
+        model.SetCustomShortcuts(add, deduct);
     }
 
     private void OpenData(object sender, RoutedEventArgs e)

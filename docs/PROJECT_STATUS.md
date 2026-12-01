@@ -1,5 +1,7 @@
 # 專案進度
 
+2026-12-01 完成 `1.1.0` 本機版。記分板的分數移至共用組名欄右側，鉛筆移到每列最右側。設定可從六個固定與兩個自訂按鈕中選擇，至少保留一個加分選項。已在 Windows 11 以 FlaUI 驗證長組名對齊、八個按鈕顯示、加扣分、舊版 Undo 回歸和重啟保存，10 項 xUnit 測試通過。首次讀取舊設定時的分值對應方式見[資料模型](DATA_MODEL.md)。本機單檔位於 `artifacts/publish/ClassroomScoreboard.exe`，GitHub 下載仍為 `v1.0.1`。
+
 2026-12-01 已發布修正版 `v1.0.1`。`v1.0.0` 在連續還原已移除組別時，可能因 WPF 動畫早於列樣板套用而結束。已在舊版重現相同例外，修正版通過 20 次連續還原回歸測試、完整 FlaUI 測試及 9 項 xUnit 測試。GitHub 下載附件與本機 `artifacts/publish/ClassroomScoreboard.exe` 的 SHA-256 均為 `CA9508A319FA76D5A8BEA7713EDABA7C26176FBF56FB8353E4EF69A4BFEC9656`。建置來源為提交 `71d3374`。[GitHub 發布頁面](https://github.com/walter-la/ClassroomScoreboard/releases/tag/v1.0.1)
 
 2026-12-01 交付 `0.1.0-preview.1`。功能來源與 EXE 對應到 `1d516f2cb095146b2c38f646e413ac99d7890d7d`。規格、UI 參考、原始碼、測試和 PowerShell 腳本均在本機 Git 的 `main`。

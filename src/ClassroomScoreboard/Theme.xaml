@@ -51,12 +51,19 @@
 
   <Style x:Key="PointsButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
     <Setter Property="Width" Value="71"/>
-    <Setter Property="Height" Value="42"/>
-    <Setter Property="Margin" Value="0,0,9,0"/>
+    <Setter Property="Height" Value="32"/>
+    <Setter Property="Margin" Value="0,2,8,2"/>
     <Setter Property="Padding" Value="2"/>
     <Setter Property="FontSize" Value="19"/>
     <Setter Property="Background" Value="#183756"/>
     <Setter Property="BorderBrush" Value="#4B87B3"/>
+    <Style.Triggers>
+      <DataTrigger Binding="{Binding IsDeduction}" Value="True">
+        <Setter Property="Background" Value="#502739"/>
+        <Setter Property="BorderBrush" Value="#AD5B74"/>
+        <Setter Property="Foreground" Value="#FFDDE6"/>
+      </DataTrigger>
+    </Style.Triggers>
   </Style>
 
   <Style TargetType="TabControl">

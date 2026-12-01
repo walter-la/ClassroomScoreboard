@@ -42,6 +42,36 @@ public sealed class TeamRow(Team team, int number) : ObservableObject
 
 public sealed record FilterOption<T>(T Value, string Label);
 
+public sealed class ShortcutOption(ScoreShortcut shortcut, ScoreboardViewModel model) : ObservableObject
+{
+    public ScoreShortcut Shortcut { get; } = shortcut;
+    public bool IsDeduction => Delta < 0;
+    public int Delta => model.Settings.Shortcuts.Delta(Shortcut);
+    public string ButtonLabel => Delta.ToString("+#;−#", CultureInfo.InvariantCulture);
+    public string SettingLabel => Shortcut switch
+    {
+        ScoreShortcut.CustomPlus => "自訂加分",
+        ScoreShortcut.CustomMinus => "自訂扣分",
+        _ => ButtonLabel
+    };
+
+    public bool IsShown
+    {
+        get => model.Settings.Shortcuts.Shows(Shortcut);
+        set => model.SetShortcutVisibility(Shortcut, value);
+    }
+
+    public bool CanToggle => IsDeduction || !IsShown ||
+        (model.Settings.Shortcuts.Visible & ScoreShortcuts.Positive & ~Shortcut) != 0;
+
+    internal void Refresh()
+    {
+        OnPropertyChanged(nameof(IsShown));
+        OnPropertyChanged(nameof(CanToggle));
+        OnPropertyChanged(nameof(ButtonLabel));
+    }
+}
+
 public sealed class ScoreboardViewModel : ObservableObject
 {
     private readonly Scoreboard board;
@@ -64,6 +94,11 @@ public sealed class ScoreboardViewModel : ObservableObject
         IsWritable = !load.ReadOnly;
         Notice = load.Notice;
         board = new(load.State);
+        var shortcuts = Enum.GetValues<ScoreShortcut>().Where(shortcut => shortcut != ScoreShortcut.None)
+            .Select(shortcut => new ShortcutOption(shortcut, this)).ToArray();
+        ShortcutOptions = shortcuts.ToDictionary(option => option.Shortcut.ToString());
+        AddShortcuts = shortcuts.Where(option => !option.IsDeduction).ToArray();
+        DeductShortcuts = shortcuts.Where(option => option.IsDeduction).ToArray();
         queue = new(store);
         queue.Completed += result => dispatcher.BeginInvoke(() => ShowSaveResult(result));
         lastSaved = load.State.SavedAt;
@@ -106,6 +141,9 @@ public sealed class ScoreboardViewModel : ObservableObject
     public string? Notice { get; }
     public ObservableCollection<TeamRow> Teams { get; } = [];
     public ObservableCollection<HistoryRow> History { get; } = [];
+    public IReadOnlyDictionary<string, ShortcutOption> ShortcutOptions { get; }
+    public IReadOnlyList<ShortcutOption> AddShortcuts { get; }
+    public IReadOnlyList<ShortcutOption> DeductShortcuts { get; }
     public ICollectionView HistoryView { get; }
     public ObservableCollection<FilterOption<Guid?>> FilterTeams { get; } = [new(null, "全部組別")];
     public IReadOnlyList<FilterOption<OperationKind?>> Types { get; } =
@@ -156,16 +194,14 @@ public sealed class ScoreboardViewModel : ObservableObject
     public double Volume { get => Settings.Volume; set => Settings = Settings with { Volume = (int)Math.Round(value) }; }
     public bool UndoAudio { get => Settings.UndoAudio; set => Settings = Settings with { UndoAudio = value }; }
     public bool ResetAudio { get => Settings.ResetAudio; set => Settings = Settings with { ResetAudio = value }; }
-    public string Positive1 => $"+{Settings.AddOne}";
-    public string Positive2 => $"+{Settings.AddTwo}";
-    public string Positive3 => $"+{Settings.AddThree}";
-    public string Negative => $"−{Settings.Deduct}";
     public string PinLabel => Topmost ? "置頂中" : "已取消置頂";
 
-    public void Score(Guid id, string shortcut) => Perform(() => board.Score(id, shortcut switch
+    public void Score(Guid id, ScoreShortcut shortcut)
     {
-        "1" => Settings.AddOne, "2" => Settings.AddTwo, "3" => Settings.AddThree, _ => -Settings.Deduct
-    }));
+        var shortcuts = Settings.Shortcuts;
+        if (shortcuts.Shows(shortcut))
+            Perform(() => board.Score(id, shortcuts.Delta(shortcut)));
+    }
 
     public bool Rename(Guid id, string name)
     {
@@ -173,8 +209,20 @@ public sealed class ScoreboardViewModel : ObservableObject
         return string.IsNullOrEmpty(InputStatus);
     }
 
-    public void SetShortcuts(int one, int two, int three, int deduct) =>
-        Settings = Settings with { AddOne = one, AddTwo = two, AddThree = three, Deduct = deduct };
+    public void SetCustomShortcuts(int add, int deduct)
+    {
+        var current = Settings.Shortcuts;
+        if (current.CustomAdd != add || current.CustomDeduct != deduct)
+            Settings = Settings with { ShortcutPreferences = current with { CustomAdd = add, CustomDeduct = deduct } };
+    }
+
+    internal void SetShortcutVisibility(ScoreShortcut shortcut, bool visible)
+    {
+        var current = Settings.Shortcuts;
+        var selection = visible ? current.Visible | shortcut : current.Visible & ~shortcut;
+        if ((selection & ScoreShortcuts.Positive) != 0 && selection != current.Visible)
+            Settings = Settings with { ShortcutPreferences = current with { Visible = selection } };
+    }
 
     public void SetPlacement(WindowPlacement placement) => UpdateSettings(Settings with { Placement = placement }, OperationKind.Window);
 
@@ -212,15 +260,18 @@ public sealed class ScoreboardViewModel : ObservableObject
 
     private void UpdateSettings(AppSettings settings, OperationKind kind)
     {
+        var previous = Settings;
         if (!IsWritable || board.ChangeSettings(settings, kind) is not { } operation)
             return;
         AddHistory(operation);
         OnPropertyChanged(nameof(Settings));
         if (kind != OperationKind.Window)
             foreach (var property in new[] { nameof(Topmost), nameof(PinLabel), nameof(BackgroundLevel), nameof(Animate),
-                nameof(Intensity), nameof(Audio), nameof(Volume), nameof(UndoAudio), nameof(ResetAudio),
-                nameof(Positive1), nameof(Positive2), nameof(Positive3), nameof(Negative) })
+                nameof(Intensity), nameof(Audio), nameof(Volume), nameof(UndoAudio), nameof(ResetAudio) })
                 OnPropertyChanged(property);
+        if (previous.Shortcuts != settings.Shortcuts)
+            foreach (var option in ShortcutOptions.Values)
+                option.Refresh();
         _ = Save();
     }
 

@@ -5,6 +5,9 @@
     Icon="Assets/Scoreboard.ico" FontFamily="Segoe UI, Microsoft JhengHei UI" FontSize="14" Foreground="{StaticResource Text}"
     SourceInitialized="InitializeNativeWindow" Loaded="FinishLoading" LocationChanged="PlacementChanged"
     SizeChanged="PlacementChanged" StateChanged="WindowStateChanged" Closing="SaveBeforeClosing">
+  <Window.Resources>
+    <BooleanToVisibilityConverter x:Key="VisibleWhenChecked"/>
+  </Window.Resources>
   <WindowChrome.WindowChrome>
     <WindowChrome CaptionHeight="0" ResizeBorderThickness="7" GlassFrameThickness="0"/>
   </WindowChrome.WindowChrome>
@@ -45,7 +48,8 @@
                 </Grid.RowDefinitions>
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False"
                     CanContentScroll="True" Padding="0,2,0,0">
-                  <ItemsControl x:Name="TeamList" ItemsSource="{Binding Teams}" AutomationProperties.Name="組別">
+                  <ItemsControl x:Name="TeamList" ItemsSource="{Binding Teams}" AutomationProperties.Name="組別"
+                                Grid.IsSharedSizeScope="True">
                     <ItemsControl.ItemTemplate>
                       <DataTemplate>
                         <Grid Height="77" Margin="1,0,1,8">
@@ -54,29 +58,33 @@
                           <Border x:Name="Pulse" CornerRadius="12" BorderThickness="2" Opacity="0" IsHitTestVisible="False"/>
                           <Grid Margin="15,0,9,0">
                             <Grid.ColumnDefinitions>
-                              <ColumnDefinition Width="82"/>
+                              <ColumnDefinition Width="78"/>
+                              <ColumnDefinition Width="Auto" SharedSizeGroup="TeamNameColumn"/>
+                              <ColumnDefinition Width="205"/>
                               <ColumnDefinition Width="*"/>
-                              <ColumnDefinition Width="46"/>
-                              <ColumnDefinition Width="300"/>
                               <ColumnDefinition Width="320"/>
+                              <ColumnDefinition Width="46"/>
                             </Grid.ColumnDefinitions>
                             <Border Background="{Binding Accent}" CornerRadius="9" Width="57" Height="51" HorizontalAlignment="Left">
                               <TextBlock Text="{Binding Number}" Foreground="#11182D" FontSize="33" FontWeight="Bold"
                                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
                             <TextBlock x:Name="TeamName" Grid.Column="1" Text="{Binding Name}" ToolTip="{Binding Name}"
-                                       FontSize="35" FontWeight="Bold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                       MinWidth="106" MaxWidth="285" FontSize="35" FontWeight="Bold"
+                                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                             <TextBox x:Name="NameEditor" Grid.Column="1" AutomationProperties.Name="組別名稱"
+                                     Width="{Binding ActualWidth, ElementName=TeamName}"
                                      FontSize="25" MaxLength="32" VerticalAlignment="Center" Visibility="Collapsed"
                                      PreviewKeyDown="NameEditorKey" LostKeyboardFocus="CancelNameOnBlur"/>
-                            <Button Grid.Column="2" Style="{StaticResource ChromeButton}" Content="✎" ToolTip="編輯組名"
+                            <Button Grid.Column="5" Style="{StaticResource ChromeButton}" Content="✎" ToolTip="編輯組名"
                                     Foreground="#C7D6F2" BorderBrush="#47607F" Click="EditName" VerticalAlignment="Center" Height="34"
                                     IsEnabled="{Binding DataContext.IsWritable, RelativeSource={RelativeSource AncestorType=Window}}"
                                     AutomationProperties.Name="{Binding EditLabel}"/>
-                            <Grid Grid.Column="3" Margin="0,0,24,0">
-                              <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Right" VerticalAlignment="Center">
-                              <TextBlock x:Name="TeamScore" Text="{Binding Score}" FontFamily="Segoe UI" FontSize="55"
-                                         FontWeight="Bold" HorizontalAlignment="Right" VerticalAlignment="Center"
+                            <Grid Grid.Column="2" Margin="15,0,0,0">
+                              <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left" VerticalAlignment="Center">
+                              <TextBlock x:Name="TeamScore" AutomationProperties.AutomationId="TeamScore"
+                                         Text="{Binding Score}" FontFamily="Segoe UI" FontSize="55"
+                                         FontWeight="Bold" HorizontalAlignment="Left" VerticalAlignment="Center"
                                          RenderTransformOrigin="0.7,0.5" TextOptions.TextFormattingMode="Display">
                                 <TextBlock.RenderTransform>
                                   <ScaleTransform/>
@@ -84,21 +92,34 @@
                               </TextBlock>
                               </Viewbox>
                               <Border x:Name="ChangeBadge" CornerRadius="6" Opacity="0" Margin="0,0,4,0" Padding="6,2"
-                                      HorizontalAlignment="Left" VerticalAlignment="Bottom" IsHitTestVisible="False">
+                                      HorizontalAlignment="Right" VerticalAlignment="Bottom" IsHitTestVisible="False">
                                 <Border.RenderTransform>
                                   <TranslateTransform/>
                                 </Border.RenderTransform>
                                 <TextBlock x:Name="ChangeText" FontSize="19" FontWeight="Bold" Foreground="#112035"/>
                               </Border>
                             </Grid>
-                            <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center"
-                                        IsEnabled="{Binding DataContext.IsWritable, RelativeSource={RelativeSource AncestorType=Window}}">
-                              <Button Click="ScoreTeam" Tag="1" Style="{StaticResource PointsButton}" Content="{Binding DataContext.Positive1, RelativeSource={RelativeSource AncestorType=Window}}"/>
-                              <Button Click="ScoreTeam" Tag="2" Style="{StaticResource PointsButton}" Content="{Binding DataContext.Positive2, RelativeSource={RelativeSource AncestorType=Window}}"/>
-                              <Button Click="ScoreTeam" Tag="3" Style="{StaticResource PointsButton}" Content="{Binding DataContext.Positive3, RelativeSource={RelativeSource AncestorType=Window}}"/>
-                              <Button Click="ScoreTeam" Tag="deduct" Style="{StaticResource PointsButton}" Content="{Binding DataContext.Negative, RelativeSource={RelativeSource AncestorType=Window}}"
-                                      Background="#502739" BorderBrush="#AD5B74" Foreground="#FFDDE6"/>
-                            </StackPanel>
+                            <WrapPanel Grid.Column="4" VerticalAlignment="Center"
+                                       IsEnabled="{Binding DataContext.IsWritable, RelativeSource={RelativeSource AncestorType=Window}}">
+                              <WrapPanel.Resources>
+                                <Style TargetType="Button" BasedOn="{StaticResource PointsButton}">
+                                  <Setter Property="Visibility" Value="{Binding IsShown, Converter={StaticResource VisibleWhenChecked}}"/>
+                                  <Setter Property="Content" Value="{Binding ButtonLabel}"/>
+                                  <Setter Property="AutomationProperties.Name" Value="{Binding ButtonLabel}"/>
+                                  <Setter Property="AutomationProperties.AutomationId" Value="{Binding Shortcut}"/>
+                                  <Setter Property="Tag" Value="{Binding DataContext, RelativeSource={RelativeSource AncestorType=WrapPanel}}"/>
+                                  <EventSetter Event="Click" Handler="ScoreTeam"/>
+                                </Style>
+                              </WrapPanel.Resources>
+                              <Button DataContext="{Binding DataContext.ShortcutOptions[PlusOne], RelativeSource={RelativeSource AncestorType=Window}}"/>
+                              <Button DataContext="{Binding DataContext.ShortcutOptions[PlusFive], RelativeSource={RelativeSource AncestorType=Window}}"/>
+                              <Button DataContext="{Binding DataContext.ShortcutOptions[PlusTen], RelativeSource={RelativeSource AncestorType=Window}}"/>
+                              <Button DataContext="{Binding DataContext.ShortcutOptions[CustomPlus], RelativeSource={RelativeSource AncestorType=Window}}"/>
+                              <Button DataContext="{Binding DataContext.ShortcutOptions[MinusOne], RelativeSource={RelativeSource AncestorType=Window}}"/>
+                              <Button DataContext="{Binding DataContext.ShortcutOptions[MinusFive], RelativeSource={RelativeSource AncestorType=Window}}"/>
+                              <Button DataContext="{Binding DataContext.ShortcutOptions[MinusTen], RelativeSource={RelativeSource AncestorType=Window}}"/>
+                              <Button DataContext="{Binding DataContext.ShortcutOptions[CustomMinus], RelativeSource={RelativeSource AncestorType=Window}}"/>
+                            </WrapPanel>
                           </Grid>
                         </Grid>
                       </DataTemplate>
@@ -188,20 +209,31 @@
                 </Border>
                 <Border Style="{StaticResource Section}">
                   <StackPanel>
-                    <TextBlock Style="{StaticResource SectionTitle}" Text="快捷計分"/>
-                    <WrapPanel>
-                      <StackPanel Margin="0,0,9,0">
-                        <TextBlock Text="加分一"/><TextBox x:Name="Shortcut1" Width="64" MaxLength="4" AutomationProperties.Name="加分一" PreviewKeyDown="ShortcutKey" LostKeyboardFocus="ShortcutLostFocus"/>
-                      </StackPanel>
-                      <StackPanel Margin="0,0,9,0">
-                        <TextBlock Text="加分二"/><TextBox x:Name="Shortcut2" Width="64" MaxLength="4" AutomationProperties.Name="加分二" PreviewKeyDown="ShortcutKey" LostKeyboardFocus="ShortcutLostFocus"/>
-                      </StackPanel>
-                      <StackPanel Margin="0,0,9,0">
-                        <TextBlock Text="加分三"/><TextBox x:Name="Shortcut3" Width="64" MaxLength="4" AutomationProperties.Name="加分三" PreviewKeyDown="ShortcutKey" LostKeyboardFocus="ShortcutLostFocus"/>
-                      </StackPanel>
-                      <StackPanel Margin="0,0,9,0">
-                        <TextBlock Text="扣分"/><TextBox x:Name="Shortcut4" Width="64" MaxLength="4" AutomationProperties.Name="扣分" PreviewKeyDown="ShortcutKey" LostKeyboardFocus="ShortcutLostFocus"/>
-                      </StackPanel>
+                    <StackPanel.Resources>
+                      <ItemsPanelTemplate x:Key="ShortcutOptionsPanel"><WrapPanel/></ItemsPanelTemplate>
+                      <DataTemplate x:Key="ShortcutOptionTemplate">
+                        <CheckBox Width="88" Content="{Binding SettingLabel}" IsChecked="{Binding IsShown}" IsEnabled="{Binding CanToggle}"/>
+                      </DataTemplate>
+                    </StackPanel.Resources>
+                    <TextBlock Style="{StaticResource SectionTitle}" Text="快捷計分按鈕"/>
+                    <TextBlock Text="勾選要顯示的按鈕。至少保留一個加分按鈕。" Foreground="#C7D6F2" Margin="0,0,0,6"/>
+                    <DockPanel>
+                      <TextBlock DockPanel.Dock="Left" Width="60" VerticalAlignment="Center" Text="加分"/>
+                      <ItemsControl ItemsSource="{Binding AddShortcuts}" ItemsPanel="{StaticResource ShortcutOptionsPanel}"
+                                    ItemTemplate="{StaticResource ShortcutOptionTemplate}"/>
+                    </DockPanel>
+                    <DockPanel>
+                      <TextBlock DockPanel.Dock="Left" Width="60" VerticalAlignment="Center" Text="扣分"/>
+                      <ItemsControl ItemsSource="{Binding DeductShortcuts}" ItemsPanel="{StaticResource ShortcutOptionsPanel}"
+                                    ItemTemplate="{StaticResource ShortcutOptionTemplate}"/>
+                    </DockPanel>
+                    <WrapPanel Margin="0,8,0,0">
+                      <Label Content="自訂加分分值" Foreground="{StaticResource Text}" Target="{Binding ElementName=CustomAddBox}"/>
+                      <TextBox x:Name="CustomAddBox" Width="64" MaxLength="4" Margin="0,0,12,0" AutomationProperties.Name="自訂加分分值"
+                               PreviewKeyDown="ShortcutKey" LostKeyboardFocus="ShortcutLostFocus"/>
+                      <Label Content="自訂扣分分值" Foreground="{StaticResource Text}" Target="{Binding ElementName=CustomDeductBox}"/>
+                      <TextBox x:Name="CustomDeductBox" Width="64" MaxLength="4" AutomationProperties.Name="自訂扣分分值"
+                               PreviewKeyDown="ShortcutKey" LostKeyboardFocus="ShortcutLostFocus"/>
                     </WrapPanel>
                   </StackPanel>
                 </Border>
